@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sheriklik Kapital Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f0;color:#1a1a1a;min-height:100vh;padding:1rem}
+h1{font-size:20px;font-weight:500;margin-bottom:1.5rem;color:#1a1a1a}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem}
+@media(max-width:600px){.cards{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e0e0da;border-radius:12px;padding:1rem}
+.card-name{font-size:13px;color:#666;margin-bottom:6px}
+.card-amount{font-size:22px;font-weight:500}
+.card-pct{font-size:13px;color:#666;margin-top:4px}
+.bar-wrap{height:6px;background:#eee;border-radius:4px;margin-top:8px;overflow:hidden}
+.bar{height:100%;border-radius:4px;transition:width 0.4s}
+.section{background:#fff;border:1px solid #e0e0da;border-radius:12px;padding:1rem;margin-bottom:1rem}
+.section-title{font-size:14px;font-weight:500;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:100px}
+.field label{font-size:12px;color:#666}
+.field select,.field input{font-size:14px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#1a1a1a;outline:none}
+.field select:focus,.field input:focus{border-color:#378ADD}
+button.btn-add{font-size:13px;padding:8px 16px;cursor:pointer;background:#fff;border:1px solid #bbb;border-radius:8px;color:#1a1a1a;white-space:nowrap}
+button.btn-add:hover{background:#f0f0ec}
+button.btn-reset{font-size:12px;padding:6px 12px;cursor:pointer;background:#fff;border:1px solid #ddd;border-radius:8px;color:#888;margin-top:8px}
+button.btn-reset:hover{background:#fff0f0;color:#c00;border-color:#f99}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:6px 8px;color:#888;font-weight:400;border-bottom:1px solid #eee}
+td{padding:7px 8px;border-bottom:1px solid #f0f0ec;color:#1a1a1a}
+.del{color:#aaa;cursor:pointer;font-size:12px;background:none;border:none;padding:0}
+.del:hover{color:#c00}
+.profit-section{background:#f5f5f0;border-radius:12px;padding:1rem;margin-top:1rem}
+.profit-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:14px;border-bottom:1px solid #e5e5e0}
+.profit-row:last-child{border-bottom:none;font-weight:500;font-size:15px;padding-top:10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.success{color:#1D9E75}
+.danger{color:#D85A30}
+.hint{font-size:13px;color:#888;padding:8px 0}
+footer{text-align:center;font-size:12px;color:#aaa;margin-top:2rem}
+</style>
+</head>
+<body>
+
+<h1>🐑 Sheriklik Kapital Tracker</h1>
+
+<div class="cards" id="cards"></div>
+
+<div class="section">
+  <div class="section-title">Xarajat qo'shish</div>
+  <div class="row">
+    <div class="field">
+      <label>Sherik</label>
+      <select id="sel-partner">
+        <option value="0">1-Sherik</option>
+        <option value="1">2-Sherik</option>
+        <option value="2">3-Sherik</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Miqdor ($)</label>
+      <input type="number" id="inp-amount" placeholder="Masalan: 500" min="1" step="1">
+    </div>
+    <div class="field">
+      <label>Sana</label>
+      <input type="date" id="inp-date">
+    </div>
+    <div class="field" style="max-width:160px">
+      <label>Izoh (ixtiyoriy)</label>
+      <input type="text" id="inp-note" placeholder="Yem, qo'ra...">
+    </div>
+    <button class="btn-add" onclick="addEntry()">+ Qo'shish</button>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Xarajatlar tarixi</div>
+  <table>
+    <thead><tr><th>#</th><th>Sherik</th><th>Miqdor</th><th>Sana</th><th>Izoh</th><th></th></tr></thead>
+    <tbody id="log-body"></tbody>
+  </table>
+  <p id="empty-msg" class="hint">Hali xarajat qo'shilmagan</p>
+  <button class="btn-reset" onclick="resetAll()">Hammasini o'chirish</button>
+</div>
+
+<div class="section">
+  <div class="section-title">Sof foyda hisoblash</div>
+  <div class="row">
+    <div class="field">
+      <label>Sotuvdan tushgan jami pul ($)</label>
+      <input type="number" id="inp-revenue" placeholder="Masalan: 5000" min="0" oninput="calcProfit()">
+    </div>
+    <div class="field">
+      <label>Qo'shimcha xarajat (ixtiyoriy, $)</label>
+      <input type="number" id="inp-extra" placeholder="0" min="0" oninput="calcProfit()">
+    </div>
+  </div>
+  <div class="profit-section" id="profit-out">
+    <p class="hint">Sotuvdan tushgan pul kiriting</p>
+  </div>
+</div>
+
+<footer>Ma'lumotlar brauzeringizda saqlanadi — internet kerak emas</footer>
+
+<script>
+const PARTNERS = ['1-Sherik','2-Sherik','3-Sherik'];
+const COLORS = ['#378ADD','#1D9E75','#D85A30'];
+const KEY = 'sheriklik_entries';
+
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY))||[]; }catch(e){return [];}
+}
+function save(entries){ localStorage.setItem(KEY, JSON.stringify(entries)); }
+
+function totals(entries){
+  let t=[0,0,0];
+  entries.forEach(e=>t[e.partner]+=e.amount);
+  return t;
+}
+
+function render(){
+  const entries=load();
+  const t=totals(entries);
+  const grand=t.reduce((a,b)=>a+b,0);
+
+  // Cards
+  document.getElementById('cards').innerHTML=PARTNERS.map((name,i)=>{
+    const pct=grand>0?((t[i]/grand)*100).toFixed(1):0;
+    return `<div class="card">
+      <div class="card-name">${name}</div>
+      <div class="card-amount" style="color:${COLORS[i]}">$${t[i].toLocaleString()}</div>
+      <div class="card-pct">${pct}% ulush</div>
+      <div class="bar-wrap"><div class="bar" style="width:${pct}%;background:${COLORS[i]}"></div></div>
+    </div>`;
+  }).join('');
+
+  // Log
+  const tbody=document.getElementById('log-body');
+  tbody.innerHTML=entries.map((e,i)=>`<tr>
+    <td style="color:#aaa">${i+1}</td>
+    <td><span class="dot" style="background:${COLORS[e.partner]}"></span>${PARTNERS[e.partner]}</td>
+    <td style="font-weight:500">$${Number(e.amount).toLocaleString()}</td>
+    <td>${e.date}</td>
+    <td style="color:#888">${e.note||'—'}</td>
+    <td><button class="del" onclick="del(${i})">o'chirish</button></td>
+  </tr>`).join('');
+
+  document.getElementById('empty-msg').style.display=entries.length?'none':'block';
+  calcProfit();
+}
+
+function addEntry(){
+  const p=parseInt(document.getElementById('sel-partner').value);
+  const a=parseFloat(document.getElementById('inp-amount').value);
+  const d=document.getElementById('inp-date').value;
+  const n=document.getElementById('inp-note').value.trim();
+  if(!a||a<=0){alert('Miqdorni to\'g\'ri kiriting');return;}
+  if(!d){alert('Sanani kiriting');return;}
+  const entries=load();
+  entries.push({partner:p,amount:a,date:d,note:n});
+  entries.sort((a,b)=>a.date.localeCompare(b.date));
+  save(entries);
+  document.getElementById('inp-amount').value='';
+  document.getElementById('inp-note').value='';
+  render();
+}
+
+function del(i){
+  if(!confirm('O\'chirilsinmi?'))return;
+  const entries=load();
+  entries.splice(i,1);
+  save(entries);
+  render();
+}
+
+function resetAll(){
+  if(!confirm('Barcha ma\'lumotlar o\'chadi. Davom etasizmi?'))return;
+  localStorage.removeItem(KEY);
+  render();
+}
+
+function calcProfit(){
+  const entries=load();
+  const rev=parseFloat(document.getElementById('inp-revenue').value)||0;
+  const extra=parseFloat(document.getElementById('inp-extra').value)||0;
+  const t=totals(entries);
+  const grand=t.reduce((a,b)=>a+b,0);
+  const out=document.getElementById('profit-out');
+  if(!rev){out.innerHTML='<p class="hint">Sotuvdan tushgan pul kiriting</p>';return;}
+  const totalExp=grand+extra;
+  const net=rev-totalExp;
+  const rows=PARTNERS.map((name,i)=>{
+    const pct=grand>0?t[i]/grand:1/3;
+    const share=net*pct;
+    return `<div class="profit-row">
+      <span><span class="dot" style="background:${COLORS[i]}"></span>${name} (${(pct*100).toFixed(1)}%)</span>
+      <span class="${share>=0?'success':'danger'}">$${share.toFixed(0)}</span>
+    </div>`;
+  }).join('');
+  out.innerHTML=`
+    <div class="profit-row"><span style="color:#888">Sotuvdan tushgan</span><span>$${rev.toLocaleString()}</span></div>
+    <div class="profit-row"><span style="color:#888">Jami kiritilgan kapital</span><span>-$${grand.toLocaleString()}</span></div>
+    ${extra?`<div class="profit-row"><span style="color:#888">Qo'shimcha xarajat</span><span>-$${extra.toLocaleString()}</span></div>`:''}
+    ${rows}
+    <div class="profit-row"><span>Jami sof foyda</span><span class="${net>=0?'success':'danger'}">$${net.toFixed(0)}</span></div>
+  `;
+}
+
+// Init
+document.getElementById('inp-date').value=new Date().toISOString().split('T')[0];
+render();
+</script>
+</body>
+</html>
